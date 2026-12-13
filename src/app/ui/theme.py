@@ -85,6 +85,20 @@ QMainWindow, #root {{ background: {C['bg']}; }}
 }}
 #cardTitle {{ font-size: 14px; font-weight: 600; }}
 #cardSub {{ font-size: 12px; color: {C['muted']}; }}
+
+/* ---------- 侧栏底部状态卡（可点击切换采集模式） ---------- */
+#statusCard {{
+    background: {C['card']};
+    border: 1px solid {C['border']};
+    border-radius: 12px;
+}}
+#statusCard:hover {{
+    background: {C['primary_soft']};
+    border-color: {C['primary']};
+}}
+#statusCardTitle {{ font-size: 12px; font-weight: 600; color: {C['text']}; }}
+#statusCardSub {{ font-size: 11px; color: {C['faint']}; }}
+#statusCardHint {{ font-size: 10px; color: {C['faint']}; }}
 #kpiLabel {{ font-size: 12px; color: {C['muted']}; }}
 #kpiValue {{ font-size: 22px; font-weight: 600; }}
 #kpiSub {{ font-size: 11px; color: {C['faint']}; }}
@@ -112,6 +126,39 @@ QPushButton#primary {{
 QPushButton#primary:hover {{ background: {C['primary_dark']}; border-color: {C['primary_dark']}; }}
 QPushButton#ghost {{ background: transparent; border: 1px solid transparent; color: {C['muted']}; }}
 QPushButton#ghost:hover {{ background: {C['primary_soft']}; color: {C['primary']}; }}
+
+/* ---------- 弹出菜单（左下角采集模式） ---------- */
+QMenu {{
+    background: {C['card']};
+    border: 1px solid {C['border_strong']};
+    border-radius: 10px;
+    padding: 6px;
+}}
+QMenu::item {{
+    padding: 7px 24px 7px 24px;
+    border-radius: 6px;
+    color: {C['text']};
+    font-size: 12px;
+}}
+QMenu::item:selected {{
+    background: {C['primary_soft']};
+    color: {C['primary']};
+}}
+QMenu::item:disabled {{ color: {C['faint']}; }}
+QMenu::separator {{
+    height: 1px;
+    background: {C['border']};
+    margin: 5px 8px;
+}}
+QMenu::indicator {{
+    width: 13px;
+    height: 13px;
+    left: 5px;
+}}
+QMenu::indicator:checked {{
+    background: {C['primary']};
+    border-radius: 6px;
+}}
 QPushButton#seg {{
     border: 1px solid {C['border_strong']};
     border-radius: 8px;

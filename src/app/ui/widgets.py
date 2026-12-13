@@ -64,18 +64,37 @@ class CardHeader(QWidget):
 
 
 class KpiCard(Card):
-    """数值卡：标签 / 主数值 / 辅助说明。"""
+    """数值卡：标签 / 主数值 / 辅助说明。
+
+    高度必须按内容给足：22px 的数值行实测要 30px，三行文字加上下留白约需 116px。
+    早期这里写死 88px，布局会把数值行压到 14px —— 字被上下切掉一半，
+    看起来就是「数字被挤压」。所以三行都锁成垂直 Fixed，卡片也给够最小高度。
+    """
+
+    VALUE_H = 30          # 22px 字号单行所需高度
+    MIN_H = 116           # 三行 + 内边距 + 行距的合计
+    MIN_W = 176           # 四张卡并排时不再互相挤压
 
     def __init__(self, label: str, accent: str = "text", parent=None):
-        super().__init__(parent, padding=16, spacing=6)
-        self.setMinimumHeight(88)
-        self.label = QLabel(label)
-        self.label.setObjectName("kpiLabel")
-        self.value = QLabel("—")
-        self.value.setObjectName("kpiValue")
+        super().__init__(parent, padding=18, spacing=8)
+        self.setMinimumHeight(self.MIN_H)
+        self.setMinimumWidth(self.MIN_W)
+
+        def line(object_name: str) -> QLabel:
+            w = QLabel("")
+            w.setObjectName(object_name)
+            # 垂直 Fixed：布局再紧也不许把这一行压到 sizeHint 以下
+            w.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
+            return w
+
+        self.label = line("kpiLabel")
+        self.label.setText(label)
+        self.value = line("kpiValue")
+        self.value.setMinimumHeight(self.VALUE_H)
+        self.value.setText("—")
         self.value.setStyleSheet(f"color: {C[accent]};")
-        self.sub = QLabel("")
-        self.sub.setObjectName("kpiSub")
+        self.sub = line("kpiSub")
+
         self.body().addWidget(self.label)
         self.body().addWidget(self.value)
         self.body().addWidget(self.sub)
@@ -84,6 +103,53 @@ class KpiCard(Card):
         self.value.setText(value)
         self.sub.setText(sub)
         self.sub.setVisible(bool(sub))
+
+
+class StatusCard(QFrame):
+    """侧栏底部的采集状态卡：圆点 + 状态 + 更新时间，整块可点击。
+
+    点开就是采集模式菜单，不用再翻到设置页去改。
+    """
+
+    clicked = Signal()
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("statusCard")
+        self.setCursor(Qt.PointingHandCursor)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(12, 10, 12, 10)
+        lay.setSpacing(4)
+
+        head = QHBoxLayout()
+        head.setSpacing(6)
+        self.dot = QLabel()
+        self.dot.setFixedSize(8, 8)
+        head.addWidget(self.dot)
+        self.state = QLabel("初始化中")
+        self.state.setObjectName("statusCardTitle")
+        head.addWidget(self.state)
+        head.addStretch(1)
+        self.hint = QLabel("▾")
+        self.hint.setObjectName("statusCardHint")
+        head.addWidget(self.hint)
+        lay.addLayout(head)
+
+        self.time = QLabel("等待数据…")
+        self.time.setObjectName("statusCardSub")
+        self.time.setWordWrap(True)
+        lay.addWidget(self.time)
+
+        self.set_tone(C["ok"])
+
+    def set_tone(self, color: str):
+        self.dot.setStyleSheet(f"background:{color}; border-radius:4px;")
+
+    def mouseReleaseEvent(self, event):  # noqa: N802
+        if (event.button() == Qt.LeftButton
+                and self.rect().contains(event.position().toPoint())):
+            self.clicked.emit()
+        super().mouseReleaseEvent(event)
 
 
 class Badge(QLabel):

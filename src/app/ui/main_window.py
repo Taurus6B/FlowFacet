@@ -12,11 +12,12 @@ import datetime as dt
 import logging
 import re
 
-from PySide6.QtCore import QSize, Qt, QTimer, QUrl
-from PySide6.QtGui import QColor, QDesktopServices, QIcon, QPainter, QPixmap
+from PySide6.QtCore import QPoint, QSize, Qt, QTimer, QUrl
+from PySide6.QtGui import (QAction, QActionGroup, QColor, QDesktopServices, QIcon,
+                           QPainter, QPixmap)
 from PySide6.QtWidgets import (QApplication, QFileDialog, QFrame, QHBoxLayout, QLabel,
-                               QMainWindow, QMessageBox, QPushButton, QStackedWidget,
-                               QVBoxLayout, QWidget)
+                               QMainWindow, QMenu, QMessageBox, QPushButton,
+                               QStackedWidget, QVBoxLayout, QWidget)
 
 from ..core import winadmin
 from ..core.config import resource_path
@@ -29,7 +30,7 @@ from .pages.ranking import RankingPage
 from .pages.settings import SettingsPage
 from .pages.trend import TrendPage
 from .theme import C
-from .widgets import Badge, SegmentedControl
+from .widgets import Badge, SegmentedControl, StatusCard
 
 PAGES = [
     ("overview", "总览", "一眼看清这段时间的流量概况"),
@@ -38,6 +39,14 @@ PAGES = [
     ("detail", "应用详情", "单个应用的逐日流量与占比"),
     ("settings", "设置", "采集引擎、统计口径与数据存储"),
 ]
+
+# 左下角状态卡点开后的模式菜单：(配置值, 显示文案)
+MODE_MENU = (
+    ("auto", "自动（优先精确模式）"),
+    ("etw", "精确模式（逐连接，需要管理员）"),
+    ("estimate", "估算模式（无需管理员）"),
+    ("demo", "演示模式（合成数据）"),
+)
 
 
 _ICON_CACHE: QIcon | None = None
@@ -202,29 +211,11 @@ class MainWindow(QMainWindow):
 
         lay.addStretch(1)
 
-        # 底部采集状态卡
-        card = QFrame()
-        card.setObjectName("card")
-        cl = QVBoxLayout(card)
-        cl.setContentsMargins(12, 10, 12, 10)
-        cl.setSpacing(4)
-        head = QHBoxLayout()
-        head.setSpacing(6)
-        self.side_dot = QLabel()
-        self.side_dot.setFixedSize(8, 8)
-        self.side_dot.setStyleSheet(
-            f"background:{C['ok']}; border-radius:4px;")
-        head.addWidget(self.side_dot)
-        self.side_state = QLabel("初始化中")
-        self.side_state.setStyleSheet(f"font-size:12px; font-weight:600; color:{C['text']};")
-        head.addWidget(self.side_state)
-        head.addStretch(1)
-        cl.addLayout(head)
-        self.side_time = QLabel("等待数据…")
-        self.side_time.setStyleSheet(f"font-size:11px; color:{C['faint']};")
-        self.side_time.setWordWrap(True)
-        cl.addWidget(self.side_time)
-        lay.addWidget(card)
+        # 底部采集状态卡：整块可点击，就地切换采集模式
+        self.side_card = StatusCard()
+        self.side_card.clicked.connect(self._show_mode_menu)
+        self.side_card.setToolTip("点击切换采集模式：自动 / 精确 / 估算 / 演示")
+        lay.addWidget(self.side_card)
         lay.addSpacing(6)
 
         about = QLabel("v1.0 · 本地运行 · 数据不上传")
@@ -442,13 +433,13 @@ class MainWindow(QMainWindow):
 
         dot_color = {"ok": C["ok"], "warn": C["warn"], "danger": C["danger"],
                      "muted": C["faint"]}[tone]
-        self.side_dot.setStyleSheet(f"background:{dot_color}; border-radius:4px;")
-        self.side_state.setText(_short_label(st.mode, st.label))
+        self.side_card.set_tone(dot_color)
+        self.side_card.state.setText(_short_label(st.mode, st.label))
         if st.last_flush:
-            self.side_time.setText(f"{st.last_flush:%H:%M:%S} 更新\n"
-                                   f"累计 {st.events:,} 条采集事件")
+            self.side_card.time.setText(f"{st.last_flush:%H:%M:%S} 更新\n"
+                                        f"累计 {st.events:,} 条采集事件")
         else:
-            self.side_time.setText("等待首批数据…")
+            self.side_card.time.setText("等待首批数据…")
 
         # 提示条
         self.notice_action.setVisible(False)
@@ -485,11 +476,104 @@ class MainWindow(QMainWindow):
             pass
         self._refresh_all()
 
-    def _restart_as_admin(self):
+    # ------------------------------------------------------------------ 采集模式
+    def _build_mode_menu(self) -> tuple[QMenu, QAction]:
+        """构造模式菜单（单独拆出来，方便自检不弹出也能验证内容）。"""
+        cfg = self.ctx.config
+        menu = QMenu(self)
+        group = QActionGroup(menu)
+        group.setExclusive(True)
+        for key, text in MODE_MENU:
+            act = menu.addAction(text)
+            act.setCheckable(True)
+            act.setChecked(key == cfg.collector_mode)
+            act.setData(key)
+            group.addAction(act)
+        menu.addSeparator()
+        settings_act = menu.addAction("在设置页中调整…")
+        return menu, settings_act
+
+    def _show_mode_menu(self):
+        """左下角状态卡被点击：弹出采集模式菜单，就地切换。"""
+        menu, settings_act = self._build_mode_menu()
+        anchor = self.side_card.mapToGlobal(self.side_card.rect().topLeft())
+        chosen = menu.exec(anchor - QPoint(0, menu.sizeHint().height() + 6))
+        if chosen is None:
+            return
+        if chosen is settings_act:
+            self._set_page(4)
+            return
+        mode = chosen.data()
+        if mode:
+            self._apply_collector_mode(str(mode))
+
+    def _apply_collector_mode(self, mode: str):
+        """切换采集模式：写配置 → 热重启采集服务 → 刷新界面。"""
+        cfg = self.ctx.config
+        origin = cfg.collector_mode
+        if mode == origin:
+            return
+
+        # 精确模式必须有管理员权限：不静默降级，先问清楚
+        if mode == "etw" and not winadmin.is_elevated():
+            box = QMessageBox(self)
+            box.setIcon(QMessageBox.Question)
+            box.setWindowTitle("需要管理员权限")
+            box.setText("精确模式要读取系统级网络事件，必须以管理员身份运行。")
+            box.setInformativeText(
+                "现在以管理员身份重启吗？重启后会自动切到精确模式；\n"
+                "点「否」保持当前模式。")
+            box.setStandardButtons(QMessageBox.Yes | QMessageBox.No)
+            box.setDefaultButton(QMessageBox.Yes)
+            if box.exec() != QMessageBox.Yes:
+                return
+            cfg.collector_mode = mode
+            try:
+                cfg.save()
+            except Exception:
+                cfg.collector_mode = origin
+                return
+            if self._restart_as_admin():
+                return                      # 新实例接管，这个进程马上退出
+            # 提权没成功（UAC 点了「否」）：配置回滚，采集照常跑
+            cfg.collector_mode = origin
+            try:
+                cfg.save()
+                self.ctx.service.start()
+            except Exception:
+                pass
+            self._update_status()
+            return
+
+        cfg.collector_mode = mode
+        try:
+            cfg.save()
+        except Exception as exc:
+            cfg.collector_mode = origin
+            QMessageBox.warning(self, "切换采集模式失败", f"配置没能写进磁盘：{exc}")
+            return
+
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            self.ctx.service.stop()
+            self.ctx.service.start()
+        except Exception:
+            logging.getLogger("app").warning("切换采集模式后重启采集失败", exc_info=True)
+        finally:
+            QApplication.restoreOverrideCursor()
+
+        self._refresh_all()
+        # 这里不额外写 status_msg：采集服务启动后会自己报「估算模式（…）」之类的真实状态，
+        # 手写的提示几秒后就会被覆盖，反而容易误导。
+
+    def _restart_as_admin(self) -> bool:
         """以管理员身份重启自身（提示条右侧按钮）。
 
         顺序很关键：先停采集、存配置、**放掉单实例锁**，再拉起提权实例，
         否则新进程启动时会检测到「已有实例在运行」而退出。
+
+        返回 True 表示提权实例已拉起（本进程随后退出）；False 表示没拉起来
+        （多为用户在 UAC 点了「否」），调用方需要自己收拾残局。
         """
         from ..core.instance import (bind_activate_handler, claim_single_instance,
                                      release_single_instance)
@@ -508,7 +592,7 @@ class MainWindow(QMainWindow):
         err = winadmin.relaunch_elevated()
         if not err:
             app.quit()
-            return
+            return True
 
         # 提权没成功（多数是用户在 UAC 里点了「否」）：把锁拿回来继续跑
         claim_single_instance(app, str(self.ctx.config.db_path))
@@ -521,6 +605,7 @@ class MainWindow(QMainWindow):
             "程序会继续以当前权限运行，统计为估算模式（系统总量准确，应用间分配为推算）。\n"
             "需要精确数据时，可右键 FlowFacet.exe →「以管理员身份运行」。")
         box.exec()
+        return False
 
     # ------------------------------------------------------------------ 导出
     def _export(self, app_id: int | None):
