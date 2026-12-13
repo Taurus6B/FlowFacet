@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (QApplication, QFileDialog, QFrame, QHBoxLayout, Q
                                QMainWindow, QMenu, QMessageBox, QPushButton,
                                QStackedWidget, QVBoxLayout, QWidget)
 
+from .. import __version__
 from ..core import winadmin
 from ..core.config import resource_path
 from ..core.daterange import DateRange, RangeError
@@ -218,7 +219,7 @@ class MainWindow(QMainWindow):
         lay.addWidget(self.side_card)
         lay.addSpacing(6)
 
-        about = QLabel("v1.0 · 本地运行 · 数据不上传")
+        about = QLabel(f"v{__version__} · 本地运行 · 数据不上传")
         about.setStyleSheet(f"font-size:10px; color:{C['faint']};")
         about.setAlignment(Qt.AlignCenter)
         lay.addWidget(about)
