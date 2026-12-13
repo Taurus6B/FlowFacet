@@ -98,7 +98,7 @@ def report_fatal(exc: BaseException) -> None:
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="FlowFacet",
-        description=f"{__app_name__} · 本机网络流量按应用统计（最近 30 天，可自定义 31 天内任意区间）",
+        description=f"{__app_name__} · 本机网络流量按应用统计（默认最近 30 天，最长 60 天）",
     )
     parser.add_argument("--data-dir", default="", help="数据目录（默认程序目录下的 data/）")
     parser.add_argument("--demo", action="store_true", help="以演示模式启动（合成数据）")
@@ -259,11 +259,15 @@ def _main(argv: list[str] | None = None) -> int:
     app.setOrganizationName("FlowFacet")
 
     from .ui.main_window import MainWindow, _app_icon
-    from .ui.theme import STYLESHEET, app_font
+    from .ui.theme import app_font, apply_theme, install_frame_theming
 
     app.setWindowIcon(_app_icon())
     app.setFont(app_font(10))
-    app.setStyleSheet(STYLESHEET)
+    # 皮肤：浅色 / 深色 / 跟随系统。要在建窗口之前套用，
+    # 否则首帧会先闪一下默认配色再变过去。
+    resolved_theme = apply_theme(app, cfg.theme)
+    install_frame_theming(app)
+    logger.info("界面皮肤: %s（生效 %s）", cfg.theme, resolved_theme)
 
     instance_state = claim_single_instance(app, str(cfg.db_path))
     logger.info("单实例检测: %s | %s",

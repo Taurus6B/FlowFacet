@@ -5,8 +5,8 @@
 """
 from __future__ import annotations
 
-from PySide6.QtCore import QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QFont, QPainter, QPen
+from PySide6.QtCore import QRectF, QSize, Qt, Signal
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPen
 from PySide6.QtWidgets import (QAbstractItemView, QFrame, QHBoxLayout, QHeaderView,
                                QLabel, QLineEdit, QScrollArea, QSizePolicy,
                                QStyledItemDelegate, QTableWidget, QTableWidgetItem,
@@ -16,6 +16,46 @@ from .theme import C, qcolor
 
 
 # ---------------------------------------------------------------- 基础容器
+class ElidedLabel(QLabel):
+    """单行文字：宽度不够时用省略号收尾，而不是把字硬切一半。
+
+    宽度充足时按完整文字占位（sizeHint 用全文算），空间不够时最小宽度可以降到 0，
+    由 _refresh() 缩成「前半段…」，所以既不会被别的控件挤掉，也不会切半个字。
+    """
+
+    def __init__(self, text: str = "", parent=None):
+        super().__init__(parent)
+        self._full = text or ""
+        self.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Preferred)
+        self._refresh()
+
+    def setText(self, text: str):  # noqa: N802 - 覆盖 QLabel 的写法
+        self._full = text or ""
+        self.updateGeometry()
+        self._refresh()
+
+    def full_text(self) -> str:
+        return self._full
+
+    def sizeHint(self):  # noqa: N802
+        fm = QFontMetrics(self.font())
+        return QSize(fm.horizontalAdvance(self._full) + 2,
+                     super().sizeHint().height())
+
+    def minimumSizeHint(self):  # noqa: N802
+        return QSize(0, super().minimumSizeHint().height())
+
+    def resizeEvent(self, event):  # noqa: N802
+        super().resizeEvent(event)
+        self._refresh()
+
+    def _refresh(self):
+        width = max(0, self.width() - 2)
+        if not width:
+            super().setText("")
+            return
+        fm = QFontMetrics(self.font())
+        super().setText(fm.elidedText(self._full, Qt.ElideRight, width))
 class Card(QFrame):
     """圆角白卡。"""
 
@@ -117,6 +157,8 @@ class StatusCard(QFrame):
         super().__init__(parent)
         self.setObjectName("statusCard")
         self.setCursor(Qt.PointingHandCursor)
+        # 窗口压到最小高度时，别让布局把这块卡压扁（两行文字会被切掉）
+        self.setMinimumHeight(72)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(12, 10, 12, 10)
         lay.setSpacing(4)
@@ -165,10 +207,10 @@ class Badge(QLabel):
         self._tone = tone
         palette = {
             "primary": (C["primary_soft"], C["primary"]),
-            "ok": ("#E7F7F3", C["ok"]),
-            "warn": ("#FCF3E3", "#B9812B"),
-            "danger": ("#FDEEEE", C["danger"]),
-            "muted": ("#F1F3F8", C["muted"]),
+            "ok": (C["ok_soft"], C["ok"]),
+            "warn": (C["warn_soft"], C["warn_text"]),
+            "danger": (C["danger_soft"], C["danger"]),
+            "muted": (C["tag_bg"], C["muted"]),
         }
         bg, fg = palette.get(tone, palette["muted"])
         self.setStyleSheet(
@@ -220,7 +262,7 @@ class _EmptyGlyph(QWidget):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         p.setPen(Qt.NoPen)
-        p.setBrush(QColor("#F0F3FA"))
+        p.setBrush(QColor(C["glyph_bg"]))
         p.drawEllipse(QRectF(0, 0, 54, 54))
         pen = QPen(QColor(C["faint"]))
         pen.setWidth(3)
@@ -372,7 +414,7 @@ class ShareBarDelegate(QStyledItemDelegate):
         painter.setRenderHint(QPainter.Antialiasing)
         rect = option.rect.adjusted(8, 11, -8, -11)
         painter.setPen(Qt.NoPen)
-        painter.setBrush(QColor("#F2F5FB"))
+        painter.setBrush(QColor(C["track"]))
         painter.drawRoundedRect(rect, 4, 4)
         if isinstance(ratio, (int, float)) and ratio > 0:
             w = max(3.0, rect.width() * min(1.0, float(ratio)))

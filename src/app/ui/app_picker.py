@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QLineEdit,
                                QWidget)
 
 from ..core.units import format_bytes
+from .theme import C
 
 ROW_H = 34          # 单行高度（浮层里）
 LIST_MAX_ROWS = 9   # 浮层最多显示几行，超出滚动
@@ -43,7 +44,7 @@ class _AppRow(QWidget):
         name = QLabel(agg.name)
         name.setObjectName("pickerRowName")
         if agg.kind != "app":
-            name.setStyleSheet("color: #6B7688;")
+            name.setStyleSheet(f"color: {C['muted']};")
         lay.addWidget(name)
 
         tag_text = _tag_for(agg.kind)

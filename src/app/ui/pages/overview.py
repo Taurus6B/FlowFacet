@@ -53,7 +53,7 @@ class TopAppRow(QWidget):
         w, h = self.width(), self.height()
         if self._hover:
             p.setPen(Qt.NoPen)
-            p.setBrush(QColor("#F7F9FE"))
+            p.setBrush(QColor(C["row_hover"]))
             p.drawRoundedRect(QRectF(0, 0, w, h), 8, 8)
 
         f = QFont(self.font())
@@ -76,7 +76,7 @@ class TopAppRow(QWidget):
         # 占比条
         bar_x, bar_w = 26.0, max(10.0, w - 26 - 118)
         p.setPen(Qt.NoPen)
-        p.setBrush(QColor("#F1F4FB"))
+        p.setBrush(QColor(C["track"]))
         p.drawRoundedRect(QRectF(bar_x, h - 18, bar_w, 5), 2.5, 2.5)
         if self.agg.share > 0:
             p.setBrush(QColor(C["primary"]) if self.agg.kind == "app" else QColor(C["gray_bar"]))

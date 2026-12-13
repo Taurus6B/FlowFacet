@@ -8,6 +8,6 @@
     app.ui        界面（PySide6）
 """
 
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 __app_name__ = "FlowFacet"
 __app_name_cn__ = "流量镜"

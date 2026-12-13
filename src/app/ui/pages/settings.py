@@ -16,17 +16,19 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFormLayout,
 
 from ...core import autostart, tempclean, winadmin
 from ...core.config import (CLOSE_ACTIONS, CLOSE_LABELS, COLLECTOR_MODES, MODE_LABELS,
-                            default_data_dir, program_dir)
+                            THEME_LABELS, THEME_MODES, default_data_dir, program_dir)
+from ...core.daterange import MAX_RANGE_DAYS_DEFAULT
 from ...core.units import format_bytes
 from ..context import UiContext
 from ..exclude_dialog import ExcludeDialog
-from ..theme import C
-from ..widgets import Card, CardHeader
+from ..theme import C, resolve
+from ..widgets import Card, CardHeader, SegmentedControl
 
 
 class SettingsPage(QWidget):
     saved = Signal()
     dataCleared = Signal()
+    themeChanged = Signal()
 
     def __init__(self, ctx: UiContext, parent=None):
         super().__init__(parent)
@@ -107,7 +109,8 @@ class SettingsPage(QWidget):
 
         # ---- 统计与存储 ----
         card2 = Card(padding=18, spacing=12)
-        card2.body().addWidget(CardHeader("统计与存储", "统计周期上限固定为 31 天；历史数据超期自动清理"))
+        card2.body().addWidget(CardHeader(
+            "统计与存储", f"统计周期最长 {MAX_RANGE_DAYS_DEFAULT} 天；历史数据超期自动清理"))
         form2 = QFormLayout()
         form2.setLabelAlignment(Qt.AlignLeft)
         form2.setFormAlignment(Qt.AlignLeft | Qt.AlignTop)
@@ -116,13 +119,13 @@ class SettingsPage(QWidget):
         form2.setVerticalSpacing(12)
 
         self.default_days_spin = QSpinBox()
-        self.default_days_spin.setRange(1, 31)
+        self.default_days_spin.setRange(1, MAX_RANGE_DAYS_DEFAULT)
         self.default_days_spin.setSuffix(" 天")
         self.default_days_spin.setMinimumWidth(120)
         form2.addRow(self._label("默认统计范围"), self.default_days_spin)
 
         self.retention_spin = QSpinBox()
-        self.retention_spin.setRange(31, 730)
+        self.retention_spin.setRange(MAX_RANGE_DAYS_DEFAULT, 730)
         self.retention_spin.setSuffix(" 天")
         self.retention_spin.setMinimumWidth(120)
         form2.addRow(self._label("历史数据保留"), self.retention_spin)
@@ -178,6 +181,25 @@ class SettingsPage(QWidget):
         clean_row.addWidget(self.clean_btn)
         card2.body().addLayout(clean_row)
         root.addWidget(card2)
+
+        # ---- 外观 ----
+        card_look = Card(padding=18, spacing=10)
+        card_look.body().addWidget(CardHeader(
+            "外观", "浅色 / 深色 / 跟随系统，切换后立即生效并记住选择"))
+        look_row = QHBoxLayout()
+        look_row.setSpacing(10)
+        self.theme_seg = SegmentedControl(
+            [(mode, THEME_LABELS[mode]) for mode in THEME_MODES])
+        self.theme_seg.changed.connect(self._on_theme_picked)
+        look_row.addWidget(self.theme_seg)
+        look_row.addStretch(1)
+        card_look.body().addLayout(look_row)
+
+        self.theme_hint = QLabel("")
+        self.theme_hint.setWordWrap(True)
+        self.theme_hint.setStyleSheet(f"color:{C['muted']}; font-size:12px;")
+        card_look.body().addWidget(self.theme_hint)
+        root.addWidget(card_look)
 
         # ---- 窗口与托盘 ----
         card_tray = Card(padding=18, spacing=12)
@@ -287,10 +309,42 @@ class SettingsPage(QWidget):
         self.close_box.setCurrentIndex(max(0, self.close_box.findData(cfg.close_action)))
         self.dir_label.setText(str(cfg.data_dir))
         self.clean_check.setChecked(cfg.auto_clean_temp)
+        self.theme_seg.select(cfg.theme if cfg.theme in THEME_MODES else "system",
+                              emit=False)
+        self._sync_theme_hint()
         self._update_mode_hint()
         self._update_size()
         self._refresh_clean_state()
         self._load_autostart()
+
+    # ------------------------------------------------------------------ 外观
+    def _on_theme_picked(self, key: str):
+        """皮肤是「所见即所得」的：选完立刻写配置并让主窗口换装。"""
+        if self._loading or key not in THEME_MODES:
+            return
+        cfg = self.ctx.config
+        if cfg.theme == key:
+            self._sync_theme_hint()
+            return
+        cfg.theme = key
+        try:
+            cfg.save()
+        except OSError as exc:
+            QMessageBox.warning(self, "保存失败", f"无法写入配置文件：{exc}")
+        self._sync_theme_hint()
+        self.themeChanged.emit()
+
+    def _sync_theme_hint(self):
+        mode = self.theme_seg.current() or "system"
+        if mode == "system":
+            actual = "深色" if resolve("system") == "dark" else "浅色"
+            self.theme_hint.setText(
+                f"跟随系统：当前 Windows 使用{actual}模式，系统在浅色/深色之间切换时"
+                "界面会自动跟着变。")
+        elif mode == "dark":
+            self.theme_hint.setText("深色：暗色界面，夜间或长时间使用时更省眼。")
+        else:
+            self.theme_hint.setText("浅色：默认的明亮界面。")
 
     def _update_size(self):
         size = self.ctx.db.size_bytes()
@@ -411,6 +465,7 @@ class SettingsPage(QWidget):
         cfg.retention_days = self.retention_spin.value()
         cfg.auto_clean_temp = self.clean_check.isChecked()
         cfg.close_action = self.close_box.currentData() or "ask"
+        cfg.theme = self.theme_seg.current() or cfg.theme
         cfg.excluded_apps = self._parse_excluded(self.exclude_edit.text())
         cfg.normalize()
         try:

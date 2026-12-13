@@ -2,7 +2,7 @@
 
 规则：
   * 起止日期均为「闭区间」，均按本机时区的自然日切分；
-  * 单个统计周期最长 max_days 天（默认 31 天）；
+  * 单个统计周期最长 max_days 天（默认 60 天）；
   * 结束日期不允许晚于今天，超出部分自动收敛到今天；
   * 起始日期早于数据保留期时，允许查询但结果会如实反映空档。
 """
@@ -11,7 +11,7 @@ from __future__ import annotations
 import datetime as dt
 from dataclasses import dataclass
 
-MAX_RANGE_DAYS_DEFAULT = 31
+MAX_RANGE_DAYS_DEFAULT = 60
 
 
 class RangeError(ValueError):

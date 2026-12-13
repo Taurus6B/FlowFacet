@@ -11,6 +11,8 @@ import sys
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 
+from .daterange import MAX_RANGE_DAYS_DEFAULT
+
 CONFIG_FILENAME = "config.json"
 # 仅在「程序目录不可写」时才用到的兜底目录名。产品已更名为 FlowFacet，
 # 但这个目录名保持旧值不动：改了会让老用户的历史数据看起来凭空消失。
@@ -30,6 +32,14 @@ CLOSE_LABELS = {
     "ask": "每次询问",
     "quit": "直接退出程序",
     "tray": "留在后台继续统计",
+}
+
+# 皮肤：浅色 / 深色 / 跟随系统
+THEME_MODES = ("light", "dark", "system")
+THEME_LABELS = {
+    "light": "浅色",
+    "dark": "深色",
+    "system": "跟随系统",
 }
 
 
@@ -84,12 +94,12 @@ class AppConfig:
 
     # —— 统计 ——
     default_range_days: int = 30      # 默认统计范围（最近 30 天）
-    max_range_days: int = 31          # 统计周期上限
-    retention_days: int = 62          # 历史数据保留天数
+    max_range_days: int = MAX_RANGE_DAYS_DEFAULT   # 统计周期上限（由程序固定）
+    retention_days: int = 62          # 历史数据保留天数（不小于统计周期上限）
     auto_clean_temp: bool = True      # 启动时清理 %TEMP% 下残留的 ETW 采集目录
 
     # —— 界面 ——
-    theme: str = "light"
+    theme: str = "system"             # light | dark | system
     window_width: int = 1240
     window_height: int = 820
     restore_last_range: bool = True
@@ -129,11 +139,18 @@ class AppConfig:
             self.collector_mode = "auto"
         if self.close_action not in CLOSE_ACTIONS:
             self.close_action = "ask"
+        if self.theme not in THEME_MODES:
+            self.theme = "system"
         self.collect_interval = max(10, min(600, int(self.collect_interval or 30)))
         self.flush_interval = max(2, min(120, int(self.flush_interval or 5)))
-        self.default_range_days = max(1, min(31, int(self.default_range_days or 30)))
-        self.max_range_days = max(1, min(31, int(self.max_range_days or 31)))
-        self.retention_days = max(31, min(730, int(self.retention_days or 62)))
+        # 周期上限由程序固定（v1.2 起为 60 天）：旧配置里存的 31 在这里被自动升级，
+        # 用户不必手工改 config.json 就能看到「近 60 天」。
+        self.max_range_days = MAX_RANGE_DAYS_DEFAULT
+        self.default_range_days = max(1, min(MAX_RANGE_DAYS_DEFAULT,
+                                             int(self.default_range_days or 30)))
+        # 保留天数不能短于统计周期，否则选满 60 天时前两天必然是空的
+        self.retention_days = max(MAX_RANGE_DAYS_DEFAULT,
+                                  min(730, int(self.retention_days or 62)))
         self.auto_elevate = bool(self.auto_elevate)
         self.auto_clean_temp = bool(self.auto_clean_temp)
         if self.default_range_days > self.max_range_days:

@@ -13,8 +13,8 @@ import logging
 import re
 
 from PySide6.QtCore import QPoint, QSize, Qt, QTimer, QUrl
-from PySide6.QtGui import (QAction, QActionGroup, QColor, QDesktopServices, QIcon,
-                           QPainter, QPixmap)
+from PySide6.QtGui import (QAction, QActionGroup, QColor, QDesktopServices,
+                           QGuiApplication, QIcon, QPainter, QPixmap)
 from PySide6.QtWidgets import (QApplication, QFileDialog, QFrame, QHBoxLayout, QLabel,
                                QMainWindow, QMenu, QMessageBox, QPushButton,
                                QStackedWidget, QVBoxLayout, QWidget)
@@ -30,15 +30,15 @@ from .pages.overview import OverviewPage
 from .pages.ranking import RankingPage
 from .pages.settings import SettingsPage
 from .pages.trend import TrendPage
-from .theme import C
-from .widgets import Badge, SegmentedControl, StatusCard
+from .theme import C, apply_window_frame, resolve
+from .widgets import Badge, ElidedLabel, SegmentedControl, StatusCard
 
 PAGES = [
-    ("overview", "总览", "一眼看清这段时间的流量概况"),
-    ("ranking", "应用排行", "按应用归类，支持搜索、排序与跳转详情"),
-    ("trend", "趋势分析", "逐日流量变化与上一周期对比"),
-    ("detail", "应用详情", "单个应用的逐日流量与占比"),
-    ("settings", "设置", "采集引擎、统计口径与数据存储"),
+    ("overview", "总览", "这段时间的流量概况"),
+    ("ranking", "应用排行", "按应用归类与排序"),
+    ("trend", "趋势分析", "逐日变化与环比对比"),
+    ("detail", "应用详情", "单个应用的逐日流量"),
+    ("settings", "设置", "采集、存储与显示"),
 ]
 
 # 左下角状态卡点开后的模式菜单：(配置值, 显示文案)
@@ -79,7 +79,7 @@ def _drawn_icon() -> QPixmap:
     p.setPen(Qt.NoPen)
     p.setBrush(QColor(C["primary"]))
     p.drawRoundedRect(2, 2, 60, 60, 16, 16)
-    p.setPen(QColor("#FFFFFF"))
+    p.setPen(QColor(C["on_primary"]))
     f = p.font()
     f.setPixelSize(30)
     f.setBold(True)
@@ -98,6 +98,8 @@ class MainWindow(QMainWindow):
         self._quitting = False
         self._shutdown_done = False
         self._tray_available = False
+        self._theme_pending = False
+        self._resolved_theme = resolve(cfg.theme)
         self.setWindowTitle("FlowFacet · 流量镜 · 本机网络流量统计")
         self.setWindowIcon(_app_icon())
         self.resize(cfg.window_width, cfg.window_height)
@@ -105,6 +107,7 @@ class MainWindow(QMainWindow):
         self._build()
         self._build_tray()
         self._set_page(0, force=True)
+        self._watch_system_theme()
 
         self._timer = QTimer(self)
         self._timer.setInterval(5000)
@@ -168,6 +171,7 @@ class MainWindow(QMainWindow):
         self.detail.exportRequested.connect(lambda app_id: self._export(app_id))
         self.settings.saved.connect(self._on_settings_saved)
         self.settings.dataCleared.connect(self._refresh_all)
+        self.settings.themeChanged.connect(self._on_theme_changed)
 
     def _build_sidebar(self) -> QWidget:
         bar = QWidget()
@@ -236,23 +240,25 @@ class MainWindow(QMainWindow):
         box.setSpacing(2)
         self.page_title = QLabel("总览")
         self.page_title.setObjectName("h1")
-        self.page_subtitle = QLabel("")
+        self.page_subtitle = ElidedLabel("")
         self.page_subtitle.setObjectName("muted")
         self.page_subtitle.setStyleSheet(f"color:{C['muted']}; font-size:12px;")
+        # 副标题是装饰性的：窗口变窄时用省略号收尾，别把右侧的周期/导出按钮顶出去
         box.addWidget(self.page_title)
         box.addWidget(self.page_subtitle)
         lay.addLayout(box)
         lay.addStretch(1)
 
         self.seg = SegmentedControl([("1", "今日"), ("7", "近 7 天"),
-                                     ("30", "近 30 天"), ("custom", "自定义")])
+                                     ("30", "近 30 天"), ("60", "近 60 天"),
+                                     ("custom", "自定义")])
         self.seg.changed.connect(self._on_preset)
         self.seg_wrap = self.seg
         lay.addWidget(self.seg_wrap)
 
         self.range_label = QLabel("")
         self.range_label.setStyleSheet(f"color:{C['muted']}; font-size:12px;")
-        self.range_label.setMinimumWidth(120)
+        self.range_label.setMinimumWidth(126)
         self.range_label.setAlignment(Qt.AlignCenter)
         lay.addWidget(self.range_label)
 
@@ -277,27 +283,30 @@ class MainWindow(QMainWindow):
         lay.setSpacing(10)
         inner = QFrame()
         inner.setStyleSheet(
-            f"background:#FFF8EA; border:1px solid #F6E3BE; border-radius:8px;")
+            f"background:{C['notice_bg']}; border:1px solid {C['notice_border']};"
+            f"border-radius:8px;")
         il = QHBoxLayout(inner)
         il.setContentsMargins(12, 7, 12, 7)
         il.setSpacing(8)
         self.notice_text = QLabel("")
         self.notice_text.setWordWrap(True)
-        self.notice_text.setStyleSheet("color:#8A6118; font-size:12px; border:none;")
+        self.notice_text.setStyleSheet(
+            f"color:{C['notice_text']}; font-size:12px; border:none;")
         il.addWidget(self.notice_text, 1)
         self.notice_action = QPushButton("以管理员身份重启")
         self.notice_action.setCursor(Qt.PointingHandCursor)
         self.notice_action.setVisible(False)
         self.notice_action.setStyleSheet(
-            "border:1px solid #E4C88A; border-radius:6px; background:#FFFDF7;"
-            "color:#8A6118; font-weight:600; font-size:12px; padding:3px 9px;")
+            f"border:1px solid {C['notice_btn_border']}; border-radius:6px;"
+            f"background:{C['notice_btn_bg']}; color:{C['notice_text']};"
+            f"font-weight:600; font-size:12px; padding:3px 9px;")
         self.notice_action.clicked.connect(self._restart_as_admin)
         il.addWidget(self.notice_action)
         self.notice_btn = QPushButton("去设置")
         self.notice_btn.setCursor(Qt.PointingHandCursor)
         self.notice_btn.setStyleSheet(
-            "border:none; background:transparent; color:#8A6118; font-weight:600;"
-            "font-size:12px; padding:2px 6px;")
+            f"border:none; background:transparent; color:{C['notice_text']};"
+            f"font-weight:600; font-size:12px; padding:2px 6px;")
         self.notice_btn.clicked.connect(lambda: self._set_page(4))
         il.addWidget(self.notice_btn)
         lay.addWidget(inner)
@@ -373,13 +382,15 @@ class MainWindow(QMainWindow):
     def _sync_seg(self):
         rng = self._range
         key = "custom"
-        for days in (1, 7, 30):
+        for days in (1, 7, 30, 60):
             if rng.end == dt.date.today() and rng.length == days:
                 key = str(days)
                 break
         self.seg.select(key, emit=False)
         self.seg.set_text("custom", "自定义")
-        self.range_label.setText(f"{rng.start:%Y-%m-%d} ~ {rng.end:%Y-%m-%d}（{rng.length} 天）")
+        self.range_label.setText(f"{rng.start:%m-%d} ~ {rng.end:%m-%d} · {rng.length} 天")
+        self.range_label.setToolTip(
+            f"{rng.start:%Y-%m-%d} ~ {rng.end:%Y-%m-%d}（含首尾共 {rng.length} 天）")
 
     # ------------------------------------------------------------------ 刷新
     def _refresh_page(self, index: int, force: bool = False, full: bool = False):
@@ -476,6 +487,57 @@ class MainWindow(QMainWindow):
         except Exception:
             pass
         self._refresh_all()
+
+    # ------------------------------------------------------------------ 皮肤
+    def _watch_system_theme(self):
+        """「跟随系统」时要能感知 Windows 在浅色/深色之间切换。"""
+        hints = QGuiApplication.styleHints()
+        if hasattr(hints, "colorSchemeChanged"):
+            hints.colorSchemeChanged.connect(self._on_system_scheme_changed)
+
+    def _on_system_scheme_changed(self, *_args):
+        if self.ctx.config.theme != "system":
+            return
+        if resolve("system") == self._resolved_theme:
+            return
+        self._on_theme_changed()
+
+    def _on_theme_changed(self):
+        """设置页切了皮肤：套用配色，并在下一轮事件循环重建界面。
+
+        不能在这里直接销毁设置页——此刻它的信号还在发射中。所以延后一拍，
+        同时用标志位挡住「系统主题信号 + 用户手动切换」同时到达时的重复重建。
+        """
+        if self._theme_pending:
+            return
+        self._theme_pending = True
+        QTimer.singleShot(0, self._apply_theme_from_config)
+
+    def _apply_theme_from_config(self):
+        self._theme_pending = False
+        try:
+            from .theme import apply_theme
+            self._resolved_theme = apply_theme(QApplication.instance(),
+                                               self.ctx.config.theme)
+        except Exception:                    # pragma: no cover - 皮肤不该拖垮程序
+            logging.getLogger("app").warning("切换皮肤失败", exc_info=True)
+            return
+        self._rebuild_ui()
+        apply_window_frame(self)
+
+    def _rebuild_ui(self):
+        """整窗重建：控件里的内联样式是建的时候取的色，只能重建才能全部换掉。"""
+        index = self.stack.currentIndex() if hasattr(self, "stack") else 0
+        current_app = getattr(getattr(self, "detail", None), "_app_id", None)
+        old = self.takeCentralWidget()
+        if old is not None:
+            old.setParent(None)
+            old.deleteLater()
+        self._build()
+        self._set_page(max(0, min(index, len(PAGES) - 1)), force=True)
+        if index == 3 and current_app is not None:
+            self.detail.show_app(int(current_app), self._range)
+        self._update_status()
 
     # ------------------------------------------------------------------ 采集模式
     def _build_mode_menu(self) -> tuple[QMenu, QAction]:
@@ -784,6 +846,7 @@ class MainWindow(QMainWindow):
 
     def showEvent(self, event):  # noqa: N802
         super().showEvent(event)
+        apply_window_frame(self)         # 深色主题下把标题栏也调成暗色
         timer = getattr(self, "_timer", None)
         if timer is not None and not timer.isActive():
             timer.start()

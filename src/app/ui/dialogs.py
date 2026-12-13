@@ -7,16 +7,18 @@ from PySide6.QtCore import QDate, Qt
 from PySide6.QtWidgets import (QCheckBox, QDateEdit, QDialog, QHBoxLayout, QLabel,
                                QPushButton, QVBoxLayout, QWidget)
 
-from ..core.daterange import DateRange, RangeError
+from ..core.daterange import MAX_RANGE_DAYS_DEFAULT, DateRange, RangeError
 from .theme import C
 
-PRESETS = ((1, "今天"), (7, "最近 7 天"), (14, "最近 14 天"), (30, "最近 30 天"))
+PRESETS = ((1, "今天"), (7, "最近 7 天"), (14, "最近 14 天"),
+           (30, "最近 30 天"), (MAX_RANGE_DAYS_DEFAULT, "最近 60 天"))
 
 
 class RangeDialog(QDialog):
-    """选择任意起止日期（最长 31 天，且不晚于今天）。"""
+    """选择任意起止日期（最长 60 天，且不晚于今天）。"""
 
-    def __init__(self, current: DateRange, max_days: int = 31, parent=None):
+    def __init__(self, current: DateRange, max_days: int = MAX_RANGE_DAYS_DEFAULT,
+                 parent=None):
         super().__init__(parent)
         self.setWindowTitle("选择统计周期")
         self.setModal(True)

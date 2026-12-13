@@ -128,7 +128,8 @@ def main() -> int:
         "--icon", str(ICON),
         # 界面里的窗口/托盘图标直接用这一份 ico（多尺寸），
         # 打包进 _MEIPASS/assets/，运行时由 resource_path 读取。
-        "--add-data", f"{ICON}{os.pathsep}assets",
+        # 整个 assets 目录一起带上：ui/ 下还有样式表要用的箭头与对勾图标。
+        "--add-data", f"{SRC / 'assets'}{os.pathsep}assets",
         "--version-file", str(vfile),
         "--distpath", str(STAGING),
         "--workpath", str(WORK),

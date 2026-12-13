@@ -166,7 +166,7 @@ class DayChart(QWidget):
             p.setBrush(Qt.NoBrush)
             p.drawPath(path)
             # 数据点
-            p.setBrush(QBrush(QColor("#FFFFFF")))
+            p.setBrush(QBrush(QColor(C["card"])))
             for i, pt in enumerate(pts):
                 if self._points[i].total <= 0:
                     continue
@@ -185,18 +185,22 @@ class DayChart(QWidget):
         p.setFont(f)
         p.setPen(QColor(C["faint"]))
         slot = plot.width() / n
+        # 标签框给固定宽度并居中，而不是按格宽裁切：30/60 天时格子只有 20 来像素，
+        # 按格宽画会把「11-14」切成「1-14」。
+        label_w = min(max(slot, 46.0), 60.0)
         for i, point in enumerate(self._points):
             if i % step and i != n - 1:
                 continue
             label = f"{point.day.month:02d}-{point.day.day:02d}"
-            p.drawText(QRectF(plot.left() + slot * i, plot.bottom() + 6, slot, 16),
+            cx = plot.left() + slot * (i + 0.5)
+            p.drawText(QRectF(cx - label_w / 2, plot.bottom() + 6, label_w, 16),
                        Qt.AlignHCenter | Qt.AlignVCenter, label)
 
     def _draw_hover_bg(self, p: QPainter, plot: QRectF):
         slot = self._slot()
         x = plot.left() + slot * self._hover
         p.setPen(Qt.NoPen)
-        p.setBrush(QColor(59, 107, 245, 12))
+        p.setBrush(qcolor("primary", 14))
         p.drawRoundedRect(QRectF(x, plot.top(), slot, plot.height()), 4, 4)
 
     def _draw_legend(self, p: QPainter):
