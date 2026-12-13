@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-title FlowLens
+title FlowFacet
 chcp 936 >nul 2>&1
 if not exist "logs" md "logs" >nul 2>&1
 
@@ -13,8 +13,8 @@ rem ============================================================
 rem --- 0. 若已存在打包好的 exe，直接用它（无需 Python） ---
 if defined NUM_FORCE_CONSOLE goto :no_exe
 if not "%~1"=="" goto :no_exe
-set "EXE=%~dp0..\FlowLens.exe"
-if not exist "%EXE%" set "EXE=%~dp0FlowLens.exe"
+set "EXE=%~dp0..\FlowFacet.exe"
+if not exist "%EXE%" set "EXE=%~dp0FlowFacet.exe"
 if not exist "%EXE%" goto :no_exe
 start "" "%EXE%"
 exit /b 0

@@ -5,11 +5,11 @@
     python build_exe.py --onedir     # 目录模式，启动更快（exe 在同名文件夹内）
 
 产物：
-    ../FlowLens.exe                 （单文件，放在源码目录的上一层，即程序主目录）
-    ../FlowLens/…                   （--onedir 时的目录版）
+    ../FlowFacet.exe                 （单文件，放在源码目录的上一层，即程序主目录）
+    ../FlowFacet/…                   （--onedir 时的目录版）
 
 目录约定：
-    FlowLens/            ← 程序主目录：FlowLens.exe、data/、logs/
+    FlowFacet/            ← 程序主目录：FlowFacet.exe、data/、logs/
     └── src/             ← 源码目录：本脚本所在位置
 
 说明：
@@ -26,9 +26,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-SRC = Path(__file__).resolve().parent      # 源码目录（FlowLens/src）
+SRC = Path(__file__).resolve().parent      # 源码目录（FlowFacet/src）
 ROOT = SRC.parent                          # 程序主目录（exe 与 data/logs 所在）
-NAME = "FlowLens"
+NAME = "FlowFacet"
 ICON = SRC / "assets" / "app.ico"
 ENTRY = SRC / "run.py"
 # 先打包到临时目录，再取其中 exe，避免 PyInstaller 在 --onedir 时
@@ -60,7 +60,7 @@ def write_version_file(path: Path) -> Path:
     StringFileInfo([
       StringTable(
         '080404B0',
-        [StringStruct('CompanyName', 'FlowLens'),
+        [StringStruct('CompanyName', 'FlowFacet'),
          StringStruct('FileDescription', '{__app_name__} · 流量镜 · 本机网络流量按应用统计'),
          StringStruct('FileVersion', '{'.'.join(map(str, v))}'),
          StringStruct('InternalName', '{NAME}'),
@@ -100,7 +100,7 @@ def ensure_pyinstaller() -> bool:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="打包 FlowLens 为 exe")
+    ap = argparse.ArgumentParser(description="打包 FlowFacet 为 exe")
     ap.add_argument("--onedir", action="store_true",
                     help="目录模式（启动更快，需分发整个文件夹）")
     ap.add_argument("--debug", action="store_true", help="保留控制台窗口，便于看报错")
@@ -159,7 +159,7 @@ def main() -> int:
         print("未找到产物:", staged)
         return 1
 
-    # 搬到主目录：单文件就是 ./FlowLens.exe，目录版是 ./FlowLens/
+    # 搬到主目录：单文件就是 ./FlowFacet.exe，目录版是 ./FlowFacet/
     try:
         if args.onedir:
             final_dir = ROOT / NAME

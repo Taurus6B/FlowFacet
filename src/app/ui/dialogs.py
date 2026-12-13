@@ -122,7 +122,7 @@ class CloseChoiceDialog(QDialog):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("关闭 FlowLens")
+        self.setWindowTitle("关闭 FlowFacet")
         self.setModal(True)
         self.setMinimumWidth(440)
         self.action: str | None = None

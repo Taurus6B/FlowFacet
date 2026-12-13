@@ -97,7 +97,7 @@ def report_fatal(exc: BaseException) -> None:
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        prog="FlowLens",
+        prog="FlowFacet",
         description=f"{__app_name__} · 本机网络流量按应用统计（最近 30 天，可自定义 31 天内任意区间）",
     )
     parser.add_argument("--data-dir", default="", help="数据目录（默认程序目录下的 data/）")
@@ -256,7 +256,7 @@ def _main(argv: list[str] | None = None) -> int:
     app.setApplicationName(__app_name__)
     app.setApplicationDisplayName(__app_name__)
     app.setApplicationVersion(__version__)
-    app.setOrganizationName("FlowLens")
+    app.setOrganizationName("FlowFacet")
 
     from .ui.main_window import MainWindow, _app_icon
     from .ui.theme import STYLESHEET, app_font
@@ -282,7 +282,7 @@ def _main(argv: list[str] | None = None) -> int:
             "程序已经在运行了。\n\n"
             "窗口可能被收起在任务栏右下角的托盘里：双击托盘图标即可打开"
             "（图标可能藏在 ^ 展开区）。\n"
-            "如果找不到图标，可在任务管理器中结束 FlowLens.exe 后重试。")
+            "如果找不到图标，可在任务管理器中结束 FlowFacet.exe 后重试。")
         return 0
 
     try:

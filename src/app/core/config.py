@@ -12,7 +12,7 @@ from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 
 CONFIG_FILENAME = "config.json"
-# 仅在「程序目录不可写」时才用到的兜底目录名。产品已更名为 FlowLens，
+# 仅在「程序目录不可写」时才用到的兜底目录名。产品已更名为 FlowFacet，
 # 但这个目录名保持旧值不动：改了会让老用户的历史数据看起来凭空消失。
 DEFAULT_APP_DIR = "NetUsageMonitor"
 

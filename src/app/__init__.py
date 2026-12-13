@@ -1,4 +1,4 @@
-"""FlowLens（流量镜）—— 本机网络流量按应用统计的桌面工具。
+"""FlowFacet（流量镜）—— 本机网络流量按应用统计的桌面工具。
 
 模块划分：
     app.core      配置、数据模型、工具函数
@@ -9,5 +9,5 @@
 """
 
 __version__ = "1.0.0"
-__app_name__ = "FlowLens"
+__app_name__ = "FlowFacet"
 __app_name_cn__ = "流量镜"

@@ -88,7 +88,7 @@ class MainWindow(QMainWindow):
         self._quitting = False
         self._shutdown_done = False
         self._tray_available = False
-        self.setWindowTitle("FlowLens · 流量镜 · 本机网络流量统计")
+        self.setWindowTitle("FlowFacet · 流量镜 · 本机网络流量统计")
         self.setWindowIcon(_app_icon())
         self.resize(cfg.window_width, cfg.window_height)
         self.setMinimumSize(1040, 680)
@@ -174,7 +174,7 @@ class MainWindow(QMainWindow):
         brand.addWidget(logo)
         texts = QVBoxLayout()
         texts.setSpacing(1)
-        title = QLabel("FlowLens")
+        title = QLabel("FlowFacet")
         title.setObjectName("brand")
         sub = QLabel("本机流量统计")
         sub.setObjectName("brandSub")
@@ -519,7 +519,7 @@ class MainWindow(QMainWindow):
         box.setText(err)
         box.setInformativeText(
             "程序会继续以当前权限运行，统计为估算模式（系统总量准确，应用间分配为推算）。\n"
-            "需要精确数据时，可右键 FlowLens.exe →「以管理员身份运行」。")
+            "需要精确数据时，可右键 FlowFacet.exe →「以管理员身份运行」。")
         box.exec()
 
     # ------------------------------------------------------------------ 导出
@@ -573,7 +573,7 @@ class MainWindow(QMainWindow):
 
         self._tray_available = QSystemTrayIcon.isSystemTrayAvailable()
         self.tray = QSystemTrayIcon(_app_icon(), self)
-        self.tray.setToolTip("FlowLens · 流量镜 · 后台统计中")
+        self.tray.setToolTip("FlowFacet · 流量镜 · 后台统计中")
         menu = QMenu()
         menu.addAction("打开主界面", self.show_from_background)
         menu.addAction("立即刷新数据", self._manual_refresh)
@@ -608,7 +608,7 @@ class MainWindow(QMainWindow):
             return False
         self._timer.stop()
         self.tray.showMessage(
-            "FlowLens 已启动",
+            "FlowFacet 已启动",
             "正在后台统计本机流量，双击托盘图标可查看详情。",
             QSystemTrayIcon.Information, 5000)
         return True

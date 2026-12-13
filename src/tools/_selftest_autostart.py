@@ -1,6 +1,6 @@
 """自检：勾选开机自启动后，定时刷新不能把勾选冲掉。
 
-用测试专用的注册表值名（FlowLens__selftest），跑完即删，不会污染真实启动项。
+用测试专用的注册表值名（FlowFacet__selftest），跑完即删，不会污染真实启动项。
 """
 import os
 import sys
@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT))
 
 # 伪装成打包后的 exe，使 autostart.can_install() 为 True
 sys.frozen = True
-sys.executable = str(ROOT / "FlowLens.exe")
+sys.executable = str(ROOT / "FlowFacet.exe")
 
 from app.collector.service import CollectorService          # noqa: E402
 from app.core import autostart                              # noqa: E402
@@ -27,7 +27,7 @@ from app.storage.database import Database                   # noqa: E402
 from app.storage.repository import TrafficRepository        # noqa: E402
 from app.ui.context import UiContext                        # noqa: E402
 
-TEST_VALUE = "FlowLens__selftest"
+TEST_VALUE = "FlowFacet__selftest"
 autostart.VALUE_NAME = TEST_VALUE
 
 from PySide6.QtWidgets import QApplication                  # noqa: E402
@@ -73,7 +73,7 @@ def main():
     val = raw_value() or ""
     check("勾选后注册表已写入", bool(val), val)
     check("命令带 --tray", "--tray" in val, val)
-    check("命令指向 exe", "FlowLens.exe" in val, val)
+    check("命令指向 exe", "FlowFacet.exe" in val, val)
     check("状态文案已更新", "已加入" in page.autostart_state.text(),
           page.autostart_state.text())
 

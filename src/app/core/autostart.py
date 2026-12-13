@@ -14,10 +14,10 @@ import sys
 from pathlib import Path
 
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
-VALUE_NAME = "FlowLens"
-# 更名（NetUsage Monitor → FlowLens）之前写下的启动项，启动时顺手清掉，
+VALUE_NAME = "FlowFacet"
+# 更名（NetUsage Monitor → FlowLens → FlowFacet）之前写下的启动项，启动时顺手清掉，
 # 免得任务管理器里留一条指向已删除 exe 的死链。
-LEGACY_VALUES = ("NetUsageMonitor",)
+LEGACY_VALUES = ("NetUsageMonitor", "FlowLens")
 TRAY_FLAG = "--tray"
 
 
@@ -46,7 +46,7 @@ def exe_path() -> Path | None:
 
 
 def build_command(extra_args: list[str] | None = None) -> str | None:
-    """生成注册表里的启动命令，例如 `"C:\\...\\FlowLens.exe" --tray`。"""
+    """生成注册表里的启动命令，例如 `"C:\\...\\FlowFacet.exe" --tray`。"""
     exe = exe_path()
     if exe is None:
         return None

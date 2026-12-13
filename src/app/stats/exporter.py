@@ -322,7 +322,7 @@ class ReportExporter:
     <tbody>{rank_rows}</tbody></table>
   </div>
   {detail_block}
-  <footer>{CALIBER_NOTE}<br>由 FlowLens（流量镜）生成</footer>
+  <footer>{CALIBER_NOTE}<br>由 FlowFacet（流量镜）生成</footer>
 </div></body></html>"""
         path.write_text(html, encoding="utf-8")
 
